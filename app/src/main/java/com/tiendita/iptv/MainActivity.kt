@@ -1,0 +1,199 @@
+package com.tiendita.iptv
+
+import android.app.Activity
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
+import android.net.Uri
+import android.view.View
+import android.widget.Toast
+import android.os.Bundle
+import android.text.InputType
+import android.view.Gravity
+import android.view.ViewGroup
+import android.view.inputmethod.EditorInfo
+import android.widget.Button
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.TextView
+
+class MainActivity : Activity() {
+    private lateinit var usuario: EditText
+    private lateinit var clave: EditText
+    private lateinit var boton: Button
+    private lateinit var estado: TextView
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun campo(pista: String, password: Boolean): EditText {
+        val e = EditText(this)
+        e.hint = pista
+        e.setSingleLine(true)
+        e.textSize = 18f
+        e.setTextColor(Color.WHITE)
+        e.setHintTextColor(Color.parseColor("#88FFFFFF"))
+        e.setBackgroundResource(R.drawable.campo)
+        e.setPadding(dp(18), dp(14), dp(18), dp(14))
+        if (password) {
+            e.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            e.imeOptions = EditorInfo.IME_ACTION_DONE
+        } else {
+            e.imeOptions = EditorInfo.IME_ACTION_NEXT
+        }
+        val lp = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lp.topMargin = dp(12)
+        e.layoutParams = lp
+        return e
+    }
+
+    override fun onCreate(b: Bundle?) {
+        super.onCreate(b)
+
+        val scroll = ScrollView(this)
+        scroll.isFillViewport = true
+        scroll.setBackgroundResource(R.drawable.fondo_app)
+
+        val root = LinearLayout(this)
+        root.orientation = LinearLayout.VERTICAL
+        root.gravity = Gravity.CENTER
+        root.setPadding(dp(16), dp(16), dp(16), dp(16))
+        scroll.addView(root, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val ancho = Math.min(dp(460), resources.displayMetrics.widthPixels - dp(32))
+        val tarjeta = LinearLayout(this)
+        tarjeta.orientation = LinearLayout.VERTICAL
+        tarjeta.gravity = Gravity.CENTER_HORIZONTAL
+        tarjeta.setBackgroundResource(R.drawable.panel)
+        tarjeta.setPadding(dp(28), dp(28), dp(28), dp(28))
+        root.addView(tarjeta, LinearLayout.LayoutParams(ancho, ViewGroup.LayoutParams.WRAP_CONTENT))
+
+        val marca = ImageView(this)
+        marca.setImageResource(R.drawable.marca)
+        tarjeta.addView(marca, LinearLayout.LayoutParams(dp(110), dp(110)))
+
+        val nombre = ImageView(this)
+        nombre.setImageResource(R.drawable.nombre)
+        val lpn = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        lpn.topMargin = dp(8)
+        tarjeta.addView(nombre, lpn)
+
+        val sub = TextView(this)
+        sub.text = "Entra con tu usuario y contraseña de IPTV"
+        sub.setTextColor(Color.parseColor("#B3FFFFFF"))
+        sub.textSize = 15f
+        sub.gravity = Gravity.CENTER
+        sub.setPadding(0, dp(16), 0, dp(8))
+        tarjeta.addView(sub)
+
+        usuario = campo("Usuario", false)
+        clave = campo("Contraseña", true)
+        tarjeta.addView(usuario)
+        tarjeta.addView(clave)
+
+        boton = Button(this)
+        boton.text = "ENTRAR"
+        boton.textSize = 18f
+        boton.typeface = Typeface.DEFAULT_BOLD
+        boton.setTextColor(Color.WHITE)
+        boton.setBackgroundResource(R.drawable.boton)
+        boton.stateListAnimator = null
+        val lpb = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(56))
+        lpb.topMargin = dp(22)
+        tarjeta.addView(boton, lpb)
+
+        estado = TextView(this)
+        estado.setTextColor(Color.LTGRAY)
+        estado.textSize = 15f
+        estado.gravity = Gravity.CENTER
+        estado.setPadding(0, dp(16), 0, 0)
+        tarjeta.addView(estado)
+
+        val ver = TextView(this)
+        ver.text = "Versión " + packageManager.getPackageInfo(packageName, 0).versionName
+        ver.setTextColor(Color.parseColor("#66FFFFFF"))
+        ver.textSize = 12f
+        ver.gravity = Gravity.CENTER
+        ver.setPadding(0, dp(12), 0, 0)
+        tarjeta.addView(ver)
+
+        val aviso = TextView(this)
+        aviso.setTextColor(Color.parseColor("#FFD166"))
+        aviso.textSize = 14f
+        aviso.gravity = Gravity.CENTER
+        aviso.setPadding(0, dp(12), 0, 0)
+        aviso.visibility = View.GONE
+        aviso.isFocusable = true
+        tarjeta.addView(aviso)
+        Thread {
+            val actual = try {
+                packageManager.getPackageInfo(packageName, 0).versionName?.substringAfterLast('.')?.toIntOrNull()
+            } catch (e: Exception) {
+                null
+            }
+            val nueva = if (actual != null) Api.versionNueva(actual) else null
+            if (nueva != null) runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                aviso.text = "Hay una versión nueva de la app. Pulsa aquí para descargarla"
+                aviso.visibility = View.VISIBLE
+                aviso.setOnClickListener {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(Api.DESCARGA)))
+                    } catch (e: Exception) {
+                        Toast.makeText(this, "Descárgala desde: " + Api.DESCARGA, Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }.start()
+
+        setContentView(scroll)
+
+        boton.setOnClickListener { entrar(usuario.text.toString().trim(), clave.text.toString().trim()) }
+        clave.setOnEditorActionListener { _, _, _ ->
+            boton.performClick()
+            true
+        }
+
+        val sp = getSharedPreferences("tiendita", 0)
+        val u = sp.getString("u", null)
+        val p = sp.getString("p", null)
+        if (u != null && p != null) {
+            usuario.setText(u)
+            clave.setText(p)
+            entrar(u, p)
+        }
+    }
+
+    private fun mostrar(t: String) {
+        estado.setTextColor(Color.parseColor("#FF6B8B"))
+        estado.text = t
+        boton.isEnabled = true
+    }
+
+    private fun entrar(u: String, p: String) {
+        if (u.isEmpty() || p.isEmpty()) {
+            mostrar("Escribe tu usuario y contraseña")
+            return
+        }
+        boton.isEnabled = false
+        estado.setTextColor(Color.LTGRAY)
+        estado.text = "Conectando..."
+        Thread {
+            val r = Api.login(this, u, p)
+            runOnUiThread {
+                if (isFinishing) return@runOnUiThread
+                when (r) {
+                    "ok" -> {
+                        startActivity(Intent(this, BrowseActivity::class.java))
+                        finish()
+                    }
+                    "bad" -> mostrar("Usuario o contraseña incorrectos")
+                    "exp" -> mostrar("Tu cuenta está caducada. Contacta con tu proveedor")
+                    else -> mostrar("No hay conexión con el servidor. Revisa tu internet e inténtalo otra vez")
+                }
+            }
+        }.start()
+    }
+}
